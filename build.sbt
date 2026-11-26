@@ -33,7 +33,7 @@ publishMavenStyle := true
 // Dependencies
 libraryDependencies ++= Seq(
   "us.awfl" %% "dsl" % "0.3.6",
-  "us.awfl" %% "workflow-utils" % "0.3.8",
+  "us.awfl" %% "workflow-utils" % "0.3.8-ab6a50d-SNAPSHOT",
   "us.awfl" %% "compiler" % "0.3.2"
 )
 

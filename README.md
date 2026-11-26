@@ -283,3 +283,7 @@ MIT (see LICENSE)
 the field and retain the one-shot path in the server. This adds no
 resource or IAM change. See the compiler-rust and server persistent
 native IPC implementation plans dated November 13, 2026.
+
+### Building with a pinned workflow-utils snapshot
+
+While workflow-utils 0.3.8 propagates to Maven Central, `build.sbt` selects `0.3.8-ab6a50d-SNAPSHOT`, built locally from the exact tested `ab6a50dbc1582ee2cbfa32b062b2ebea5961d706` commit. `scripts/native-dev.py` installs this artifact via the existing `scripts/install-model-aware-workflow-utils.sh` on a cold Scala build and aligns the Rust compiler frontend dependency. For direct sbt builds, run `bash scripts/install-model-aware-workflow-utils.sh` first. Native main CI compiles the closure and requires the server streaming identity acceptance test before publication. Once Central serves the stable 0.3.8 artifact, restore the release pin and remove the temporary snapshot wiring where appropriate.

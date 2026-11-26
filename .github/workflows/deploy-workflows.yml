@@ -49,6 +49,7 @@ jobs:
 
       - name: Generate workflow YAML
         run: |
+          if grep -Eq '"workflow-utils" % "[^" ]+-SNAPSHOT"' build.sbt; then bash scripts/install-model-aware-workflow-utils.sh; fi
           sbt clean compile
           sbt "run us.awfl.workflows.codebase.ProjectManager"
           sbt "run us.awfl.workflows.tools.CliTools"

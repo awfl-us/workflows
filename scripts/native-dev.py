@@ -168,6 +168,9 @@ def source_fingerprint(compiler):
             if file.is_file():
                 digest.update(str(file.relative_to(tree)).encode())
                 digest.update(file.read_bytes())
+    snapshot_installer = ROOT / "scripts/install-model-aware-workflow-utils.sh"
+    if snapshot_installer.is_file():
+        digest.update(snapshot_installer.read_bytes())
     return digest.hexdigest()
 
 
@@ -209,12 +212,14 @@ def compile_all(args, output, modules):
              classes_file, output, args.compiler / "runtime"])
     else:
         log("Scala inputs changed or classpath cache missing; rebuilding")
+        utils_override, utils_version = workflow_utils_override()
+        if utils_version.endswith("-SNAPSHOT"):
+            run(["bash", ROOT / "scripts/install-model-aware-workflow-utils.sh"], cwd=ROOT)
         run(["sbt", "-batch", "compile"], cwd=ROOT)
         classes = ROOT / "target/scala-3.4.2/classes"
         if not classes.is_dir():
             raise ValueError("Compiled workflow classes missing: " + str(classes))
         injection = 'set Test / unmanagedClasspath += Attributed.blank(file("' + str(classes) + '"))'
-        utils_override, utils_version = workflow_utils_override()
         run(["sbt", "-batch", utils_override, injection,
              "Test / runMain us.awfl.compiler.rust.NativeBatchMain " +
              " ".join(map(str, [classes_file, output, args.compiler / "runtime"]))],

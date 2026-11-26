@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'src/**'
+      - 'build.sbt'
       - 'scripts/native-dev.py'
       - 'scripts/install-model-aware-workflow-utils.sh'
       - '.github/workflows/publish-projectmanager-native.yml'
@@ -43,6 +44,20 @@ jobs:
           ref: b760f5ec10b65efa27c6dd21ff924f6046f9ffc2
           path: compiler-rust
 
+      - name: Checkout server streaming acceptance harness
+        uses: actions/checkout@v4
+        with:
+          repository: awfl-us/server
+          ref: d4c382106eab7d6e2106ac19345e8bd43a7638d3
+          path: _server
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install server test dependencies
+        working-directory: _server
+        run: npm install --ignore-scripts --no-audit --no-fund
+
       - name: Install Java 21 for existing Scala DSL/compiler
         uses: actions/setup-java@v4
         with:
@@ -73,12 +88,24 @@ jobs:
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
 
-      - name: Compile, verify, and publish all ProjectManager dependency releases
+      - name: Compile and verify ProjectManager closure (without publishing)
+        run: |
+          python3 scripts/native-dev.py codebase-ProjectManager --recursive --compiler "$GITHUB_WORKSPACE/compiler-rust"
+
+      - name: Require compiled foreground streaming and persisted identity acceptance
+        working-directory: _server
+        env:
+          AWFL_NATIVE_LOCAL_BUILD_REPORT: ${{ github.workspace }}/compiler-rust/target/native-dev-generated/codebase-ProjectManager/build-report.json
+          AWFL_REQUIRE_STREAMING_WORKFLOW: '1'
+          AWFL_DOCUMENT_STORAGE_BACKEND: firestore
+        run: node --test scripts/reconcileResponsesNative.test.mjs
+
+      - name: Publish verified ProjectManager dependency releases
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/native-dev.py codebase-ProjectManager \
-            --recursive \
+            --recursive --skip-compile \
             --compiler "$GITHUB_WORKSPACE/compiler-rust" \
             --bucket "$GCP_PROJECT_ID-native-workflows" \
             --publish
