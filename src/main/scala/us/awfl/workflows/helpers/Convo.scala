@@ -23,7 +23,8 @@ object Convo extends us.awfl.core.Workflow {
     toolChoice: BaseValue[ToolChoice],
     skipAddMessages: Value[Boolean],
     contextOverride: OptValue[List[ChatMessage]] = OptValue.nil[List[ChatMessage]],
-    env: BaseValue[Env] = ENV
+    env: BaseValue[Env] = ENV,
+    streamResponse: OptValue[Boolean] = OptValue(false)
   )
   override type Result = ChatToolResponse
   override val inputVal = init[Input]("input")
@@ -31,9 +32,10 @@ object Convo extends us.awfl.core.Workflow {
   def apply(name: String, prompts: ListValue[ChatMessage],
     tools: ListValue[Tool], toolChoice: BaseValue[ToolChoice],
     skipAddMessages: Value[Boolean],
-    contextOverride: OptValue[List[ChatMessage]] = OptValue.nil[List[ChatMessage]]): Call[RunWorkflowArgs[Input], ChatToolResponse] = {
+    contextOverride: OptValue[List[ChatMessage]] = OptValue.nil[List[ChatMessage]],
+    streamResponse: Value[Boolean] = Value(false)): Call[RunWorkflowArgs[Input], ChatToolResponse] = {
     val args = RunWorkflowArgs(str("helpers-Convo${WORKFLOW_ENV}"),
-      obj(Input(prompts, tools, toolChoice, skipAddMessages, contextOverride)))
+      obj(Input(prompts, tools, toolChoice, skipAddMessages, contextOverride, streamResponse = OptValue(streamResponse))))
     Call(name, CallOperations.WorkflowRun, obj(args))
   }
 
@@ -48,7 +50,9 @@ object Convo extends us.awfl.core.Workflow {
     ))
     val completion = ConvoOps.completeWithTools(
       "complete", input.prompts, context.resultValue, input.tools, sessionId,
-      toolChoice = input.toolChoice, model = inputVal.flatMap(_.env).get.model
+      toolChoice = input.toolChoice, model = inputVal.flatMap(_.env).get.model,
+      streamResponse = Value[Boolean](input.streamResponse.getOrElse(Value(false)).cel &&
+        !input.skipAddMessages && !inputVal.flatMap(_.env).get.background.getOrElse(Value(false)))
     )
     val responseMessage = completion.result.message
     val addResponse = Switch("maybeAddResponse", List(
@@ -58,7 +62,8 @@ object Convo extends us.awfl.core.Workflow {
           role = responseMessage.flatMap(_.role),
           content = responseMessage.flatMap(_.content),
           tool_calls = ListValue(map.get(responseMessage,"tool_calls")),
-          create_time = Value(time.now())
+          create_time = Value(time.now()),
+          responseId = Value[String](map.get(responseMessage, "responseId"))
         )), cost = completion.result.total_cost).fn
     ))
 

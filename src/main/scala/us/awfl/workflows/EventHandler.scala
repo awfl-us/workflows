@@ -84,6 +84,8 @@ trait EventHandler extends us.awfl.core.Workflow with EventHandler.WithInput wit
     val bypassLock = sideCall
     val skipToolFeedback = sideCall
     val skipAddMessages = sideCall
+    val streamResponse = Value[Boolean](!sideCall && !inputVal.flatMap(_.env).get.background.getOrElse(Value(false)) &&
+      (input.typedTool.getOrElse(Value.nil[Tool]) === Cel.nil))
 
     val owner: Value[String] = Exec.currentExecId
     // Use a session-scoped lock to prevent concurrent completions
@@ -117,12 +119,15 @@ trait EventHandler extends us.awfl.core.Workflow with EventHandler.WithInput wit
           withIstaTool.resultValue,
           input.toolChoice.getOrElse(ToolChoice.auto),
           skipAddMessages,
-          input.sideCallContext
+          input.sideCallContext,
+          streamResponse = streamResponse
         )
 
         val sendContents = Switch("sendContents", List(
           // Dispatch only message content via Pub/Sub; not a tool-call interaction
-          ("content" in complete.result.message) -> Events.enqueueResponse("enqueueContent", Value("null"), complete.result.message.get.content, Value("null"), complete.result.total_cost).fn,
+          (!sideCall && ("content" in complete.result.message) && (complete.result.message.get.content !== Cel.nil)) ->
+            Events.enqueueResponse("enqueueContent", Value("null"), complete.result.message.get.content, Value("null"), complete.result.total_cost,
+              responseId = Value[String](map.get(complete.result.message, "responseId"))).fn,
           (true: Cel) -> (List() -> Value("null"))
         ))
 
